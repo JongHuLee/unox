@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: unox
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && npm test && npm run verify:rooms
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
