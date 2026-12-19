@@ -7,6 +7,9 @@ import {
   type CSSProperties,
 } from "react";
 import {
+  SmilePlus,
+  ChevronLeft,
+  ChevronRight,
   Mic,
   MicOff,
   Palette,
@@ -44,6 +47,7 @@ import {
 } from "lucide-react";
 import { Logo, Avatar, Face, ModeArt, Space } from "./art";
 import {
+  reactions,
   colors,
   info,
   can,
@@ -65,6 +69,7 @@ import { useCards } from "./gesture";
 import { useVoice, VoiceControls, type Voice } from "./voice";
 import { move, snapshot } from "./motion";
 import { tone, soundMove } from "./sfx";
+import { Seats, TurnLine } from "./flow";
 import { Tables, Rail, styles } from "./tables";
 type Modal =
   | "felt"
@@ -73,6 +78,7 @@ type Modal =
   | "join"
   | "create"
   | "exit"
+  | "resign"
   | "config"
   | "chat"
   | "choose"
@@ -85,6 +91,69 @@ const modes = ["UNOX Clásico", "UNOX No Mercy"];
 const swatches = ["#ff344f", "#228aff", "#13cd89", "#ffbf26"];
 function title(c: Card, hard: boolean, rules?: Rules) {
   return info(c.v, hard, rules)[0] + (c.c >= 0 ? " · " + colors[c.c] : "");
+}
+function Emotes({ send, inside = false }: { send: Request; inside?: boolean }) {
+  const [show, set] = useState(false);
+  const [cat, select] = useState<keyof typeof reactions>("Humor");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!show) return;
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) set(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") set(false);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", key);
+    };
+  }, [show]);
+  return (
+    <div ref={box} className={"emotes" + (inside ? " inChat" : "")}>
+      <button
+        type="button"
+        aria-label="Reacciones"
+        title="Reacciones"
+        aria-expanded={show}
+        onClick={() => set(!show)}
+      >
+        <SmilePlus size={21} />
+      </button>
+      {show && (
+        <section className="emojiBox panel">
+          <nav>
+            {(Object.keys(reactions) as (keyof typeof reactions)[]).map((k) => (
+              <button
+                type="button"
+                key={k}
+                onClick={() => select(k)}
+                aria-pressed={cat === k}
+              >
+                {k}
+              </button>
+            ))}
+          </nav>
+          <div>
+            {reactions[cat].map((text) => (
+              <button
+                type="button"
+                key={text}
+                onClick={() => {
+                  set(false);
+                  void send({ type: "react", text });
+                }}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
 function Chat({
   room,
@@ -126,7 +195,7 @@ function Chat({
                   minute: "2-digit",
                 })}
               </time>
-              <p>{m.text}</p>
+              <p className={m.emoji ? "emojiMsg" : ""}>{m.text}</p>
             </div>
           </div>
         ))}
@@ -141,6 +210,7 @@ function Chat({
           if (!(await send({ type: "chat", text: d }))) setDraft(d);
         }}
       >
+        <Emotes inside send={send} />
         <input
           maxLength={240}
           aria-label="Mensaje"
@@ -188,32 +258,63 @@ function Guide({ hard, rules }: { hard: boolean; rules: Rules }) {
         "spin",
       ]
     : ["rev", "skip", "+2", "wild", "+4"];
+  const [index, choose] = useState(0);
+  const all = [
+    ...cards,
+    ...numbers(hard).filter((n) => effectOf(n, rules) !== "normal"),
+  ];
+  const idx = Math.min(index, all.length - 1);
+  const value = all[idx];
+  const cardAt = (i: number) => ({
+    v: all[i],
+    id: i,
+    c:
+      i >= cards.length ? Number(all[i]) % 4 : i >= (hard ? 6 : 3) ? -1 : i % 4,
+  });
+  const [label, desc] = info(value, hard, rules);
+  const prev = () => choose((idx + all.length - 1) % all.length);
+  const next = () => choose((idx + 1) % all.length);
+  useEffect(() => {
+    const arrow = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowRight") next();
+    };
+    window.addEventListener("keydown", arrow);
+    return () => window.removeEventListener("keydown", arrow);
+  });
   return (
-    <div className="guide">
-      {[
-        ...cards,
-        ...numbers(hard).filter((v) => effectOf(v, rules) !== "normal"),
-      ].map((v, i) => (
-        <div key={v}>
-          <Face
-            hard={hard}
-            card={{
-              v,
-              id: i,
-              c: /^\d+$/.test(v)
-                ? Number(v) % 4
-                : i >= (hard ? 6 : 3)
-                  ? -1
-                  : i % 4,
-            }}
-          />
-          <div>
-            <b>{info(v, hard, rules)[0]}</b>
-            <p>{info(v, hard, rules)[1]}</p>
-          </div>
-        </div>
-      ))}
-    </div>
+    <section className="atlas">
+      <article aria-live="polite">
+        <Face hard={hard} card={cardAt(idx)} />
+        <section>
+          <h3>{label}</h3>
+          <p>{desc}</p>
+        </section>
+      </article>
+      <nav>
+        <button aria-label="Carta anterior" onClick={prev}>
+          <ChevronLeft />
+        </button>
+        <b>
+          {idx + 1} de {all.length} · {hard ? "No Mercy" : "Clásico"}
+        </b>
+        <button aria-label="Carta siguiente" onClick={next}>
+          <ChevronRight />
+        </button>
+      </nav>
+      <section className="atlasRack">
+        {all.map((n, i) => (
+          <button
+            key={n}
+            aria-label={info(n, hard, rules)[0]}
+            aria-pressed={i === idx}
+            onClick={() => choose(i)}
+          >
+            <Face hard={hard} card={cardAt(i)} />
+          </button>
+        ))}
+      </section>
+    </section>
   );
 }
 function Modes({ hard, set }: { hard: boolean; set: (v: boolean) => void }) {
@@ -252,6 +353,14 @@ export default function Home() {
   const pendingPlay = useRef(false),
     quickCall = useRef(false);
   const [sorted, setSorted] = useState(false);
+  const guardedUntil = useRef(0);
+  const ignoreHand = () =>
+    Boolean(
+      lock.current ||
+        (roomRef.current &&
+          roomRef.current.turn !== roomRef.current.me &&
+          performance.now() < guardedUntil.current),
+    );
   const options = r?.rules ?? defaults;
   const { drag, tip, setTip, hint, gesture, drop } = useCards(
     r,
@@ -259,6 +368,7 @@ export default function Home() {
     sound,
     choose,
     sorted,
+    ignoreHand,
   );
   const hand =
     sorted && r
@@ -316,6 +426,7 @@ export default function Home() {
     return n;
   }
   function reset() {
+    guardedUntil.current = 0;
     voice.leave();
     setFinishing(false);
     before.current = null;
@@ -381,6 +492,15 @@ export default function Home() {
       }
       const b = data as Board,
         old = roomRef.current;
+      if (
+        a.type === "play" &&
+        prev &&
+        prev.me === prev.turn &&
+        b.top?.id === a.card &&
+        b.seq !== prev.seq &&
+        b.me !== b.turn
+      )
+        guardedUntil.current = performance.now() + 1000;
       if (old && old.code === b.code && old.rev > b.rev) return true;
       if (b.race && b.seq !== old?.seq) {
         if (fx.current) tone(740);
@@ -421,7 +541,13 @@ export default function Home() {
           setTheme(b.theme);
       }
       sessionStorage.setItem("unox-room", b.code);
-      if (!polling && a.type !== "chat" && a.type !== "uno") open("");
+      if (
+        !polling &&
+        a.type !== "chat" &&
+        a.type !== "react" &&
+        a.type !== "uno"
+      )
+        open("");
       if (
         a.type === "draw" &&
         prev?.pending &&
@@ -524,6 +650,7 @@ export default function Home() {
     if (r && modal === "chat") read(r.messages.at(-1)?.time || 0);
   }, [modal, r?.messages.at(-1)?.time]);
   function choose(c: Card) {
+    if (ignoreHand()) return;
     if (
       !r ||
       busy ||
@@ -742,7 +869,7 @@ export default function Home() {
   );
   return (
     <div
-      className={"app " + (r ? "inRoom" : "home")}
+      className={"app " + (r ? "inRoom world" + r.theme : "home")}
       onClickCapture={(e) => {
         if (
           fx.current &&
@@ -762,7 +889,8 @@ export default function Home() {
               {r.code}
               <Copy size={15} />
             </button>
-            {r.phase === "game" && r.endsAt && <MatchClock room={r} />}
+            {(r.phase === "game" || (finishing && r.timedWinners)) &&
+              r.endsAt && <MatchClock room={r} sound={sound} />}
           </div>
         )}
         <nav>
@@ -780,6 +908,16 @@ export default function Home() {
             {sound ? <Volume2 size={21} /> : <VolumeX size={21} />}
           </button>
           {rules}
+          {r && active && host && (
+            <button
+              className="icon"
+              title="Editar reglas"
+              aria-label="Editar reglas"
+              onClick={() => edit("config")}
+            >
+              <Settings2 size={20} />
+            </button>
+          )}
           {r && active && host && (
             <button
               className="icon paint"
@@ -980,7 +1118,8 @@ export default function Home() {
               )}
             </section>
           ) : r.phase === "over" && !finishing ? (
-            <section className="end panel">
+            <section className={"end panel" + (r.timedWinners ? " award" : "")}>
+              {r.timedWinners && <strong>TIEMPO AGOTADO</strong>}
               <Trophy size={70} color="#ffd62e" />
               <h2>
                 {r.timedWinners && r.timedWinners.length > 1
@@ -1028,64 +1167,9 @@ export default function Home() {
             <section
               className={"board t" + r.theme + (finishing ? " finishing" : "")}
             >
-              <div className="opponents">
-                {r.players.map(
-                  (p, i) =>
-                    i !== r.me && (
-                      <div
-                        key={i}
-                        data-seat={i}
-                        className={
-                          "rival " +
-                          (r.turn === i ? "lit " : "") +
-                          (p.out ? "out" : p.n === 1 ? "lastCard" : "")
-                        }
-                      >
-                        <Avatar id={p.avatar} />
-                        {!p.out && (
-                          <span className="miniHand" aria-hidden>
-                            {Array.from(
-                              { length: Math.min(5, p.n) },
-                              (_, j) => (
-                                <i
-                                  key={j}
-                                  style={{
-                                    transform:
-                                      "rotate(" +
-                                      (j - (Math.min(5, p.n) - 1) / 2) * 12 +
-                                      "deg)",
-                                  }}
-                                />
-                              ),
-                            )}
-                          </span>
-                        )}
-                        <div>
-                          <b>
-                            {p.bot && <Bot size={15} aria-label="Bot" />}
-                            {p.voice &&
-                              (p.voice.muted ? (
-                                <MicOff size={15} />
-                              ) : (
-                                <Mic size={15} color="#65fbc8" />
-                              ))}
-                            {p.name}
-                          </b>
-                          <span>
-                            {p.out
-                              ? "Fuera"
-                              : p.n === 1
-                                ? "1 carta"
-                                : p.n + " cartas"}
-                          </span>
-                        </div>
-                      </div>
-                    ),
-                )}
-              </div>
               <div
                 className={
-                  "table " +
+                  "table arena " +
                   (r.pending > 20 ? "danger" : "") +
                   (drag?.over ? " inside" : "")
                 }
@@ -1113,17 +1197,13 @@ export default function Home() {
                     </div>
                   </div>
                 )}
-                <Rail dir={r.dir} />
-                <div className="status">
-                  {r.race
-                    ? "¡UNO!"
-                    : r.players[r.me].out
-                      ? "Estás fuera de la ronda"
-                      : turn
-                        ? "Tu turno"
-                        : "Turno de " + r.players[r.turn].name}
-                  {!r.race && !r.players[r.turn].bot && <Timer r={r} />}
-                </div>
+                <Seats room={r} />
+                <TurnLine
+                  room={r}
+                  clock={
+                    !r.race && !r.players[r.turn].bot ? <Timer r={r} /> : null
+                  }
+                />
                 <div className="center">
                   <button
                     className="stack"
@@ -1136,7 +1216,7 @@ export default function Home() {
                           !turn
                             ? "Esperá tu turno."
                             : r.drawn
-                              ? "Jugá la carta o pasá."
+                              ? "Jugá una carta válida o pasá."
                               : "Tenés una carta jugable.",
                         );
                         return;
@@ -1148,11 +1228,14 @@ export default function Home() {
                       <Logo />
                     </div>
                     <b className={canDraw && !prominent ? "deckAction" : ""}>
-                      {canDraw && !prominent ? "Robar 1 carta" : "Mazo"}
+                      Mazo
                     </b>
                   </button>
                   <div
                     className="direction"
+                    title={
+                      r.dir === 1 ? "Sentido horario" : "Sentido antihorario"
+                    }
                     style={{ color: swatches[r.color] }}
                   >
                     {r.pending > 0 && (
@@ -1182,94 +1265,125 @@ export default function Home() {
                     <b>Descarte</b>
                   </button>
                 </div>
-                <div
-                  className={"event" + (prominent ? " resolveTurn" : "")}
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {prominent ? (
-                    <>
-                      {actionHelp}
-                      {actionButton}
-                    </>
-                  ) : (
-                    r.event
-                  )}
+                <div className="lastPlay" role="status">
+                  {r.penalty?.message === r.event
+                    ? r.event
+                    : (r.lastMove ?? r.event)}
                 </div>
               </div>
-              <div className="handbar">
-                <b>
-                  Tu mano <span className="cardCount">{r.hand.length}</span>
-                </b>
-                {!r.race && !turn && options.early && !r.players[r.me].out && (
-                  <span className="precoz">
-                    <Zap size={14} />
-                    Precoz +2
+              <div className="command">
+                <Emotes send={send} />
+                {r.players[r.me].out ? (
+                  <b>Modo espectador · Estás fuera de la ronda</b>
+                ) : r.race ? (
+                  <b>
+                    {r.race.seat === r.me
+                      ? "¡Cantá UNO!"
+                      : "¡Podés señalar a " + r.players[r.race.seat].name + "!"}
+                  </b>
+                ) : prominent ? (
+                  <>
+                    {actionHelp}
+                    {actionButton}
+                  </>
+                ) : turn ? (
+                  <>
+                    <b>Jugá una carta iluminada{choice ? " o" : ""}</b>
+                    {actionButton}
+                  </>
+                ) : (
+                  <span>
+                    {r.following === r.me
+                      ? "Prepará tu jugada, seguís vos."
+                      : "Esperá tu turno."}
+                    {options.early ? " Fuera de turno robás 2." : ""}
                   </span>
                 )}
-                <button
-                  className="sortCards"
-                  aria-pressed={sorted}
-                  onClick={sortCards}
-                  title="Ordenar la mano (O)"
-                >
-                  {sorted ? <ListRestart size={17} /> : <Layers3 size={17} />}{" "}
-                  {sorted ? "Original" : "Ordenar"}
-                </button>
-                <button onClick={() => edit("guide")}>
-                  <CircleHelp size={17} />
-                  Cartas
-                </button>
               </div>
-              <div
-                className={"hand " + (r.hand.length > 9 ? "many" : "")}
-                style={
-                  { "--gaps": Math.max(1, r.hand.length - 1) } as CSSProperties
-                }
-              >
-                {hand.map((c, i) => (
-                  <button
-                    key={c.id}
-                    data-card={c.id}
+              {!r.players[r.me].out && (
+                <>
+                  <div className="handbar">
+                    <b>
+                      Tu mano <span className="cardCount">{r.hand.length}</span>
+                    </b>
+                    <button
+                      className="resignBtn"
+                      onClick={() => open("resign")}
+                    >
+                      Rendirse
+                    </button>
+                    <button
+                      className="sortCards"
+                      aria-pressed={sorted}
+                      onClick={sortCards}
+                      title="Ordenar la mano (O)"
+                    >
+                      {sorted ? (
+                        <ListRestart size={17} />
+                      ) : (
+                        <Layers3 size={17} />
+                      )}{" "}
+                      {sorted ? "Original" : "Ordenar"}
+                    </button>
+                    <button onClick={() => edit("guide")}>
+                      <CircleHelp size={17} />
+                      Cartas
+                    </button>
+                  </div>
+                  <div
+                    className={"hand " + (r.hand.length > 9 ? "many" : "")}
                     style={
                       {
-                        "--angle":
-                          Math.min(
-                            5,
-                            Math.max(-5, (i - (r.hand.length - 1) / 2) * 1.7),
-                          ) + "deg",
-                        "--lift":
-                          Math.min(
-                            10,
-                            Math.abs((i - (r.hand.length - 1) / 2) * 3),
-                          ) + "px",
+                        "--columns": Math.ceil(r.hand.length / 2),
+                        "--gaps": Math.max(1, r.hand.length - 1),
                       } as CSSProperties
                     }
-                    className={
-                      "inhand " +
-                      (!r.race && turn && can(r, c) ? "allowed" : "muted") +
-                      (drag?.card.id === c.id ? " held" : "") +
-                      (r.drawn === c.id ? " newDraw" : "")
-                    }
-                    {...gesture(c)}
-                    aria-label={
-                      title(c, hard, options) +
-                      ". " +
-                      info(c.v, hard, options)[1] +
-                      (!turn && options.early
-                        ? " Fuera de turno robás dos."
-                        : "")
-                    }
                   >
-                    <Face card={c} hard={hard} />
-                  </button>
-                ))}
-              </div>
+                    {hand.map((c, i) => (
+                      <button
+                        key={c.id}
+                        data-card={c.id}
+                        style={
+                          {
+                            "--angle":
+                              Math.min(
+                                5,
+                                Math.max(
+                                  -5,
+                                  (i - (r.hand.length - 1) / 2) * 1.7,
+                                ),
+                              ) + "deg",
+                            "--lift":
+                              Math.min(
+                                10,
+                                Math.abs((i - (r.hand.length - 1) / 2) * 3),
+                              ) + "px",
+                          } as CSSProperties
+                        }
+                        className={
+                          "inhand " +
+                          (!r.race && turn && can(r, c) ? "allowed" : "muted") +
+                          (drag?.card.id === c.id ? " held" : "") +
+                          (r.drawn === c.id ? " newDraw" : "")
+                        }
+                        {...gesture(c)}
+                        aria-label={
+                          title(c, hard, options) +
+                          ". " +
+                          info(c.v, hard, options)[1] +
+                          (!turn && options.early
+                            ? " Fuera de turno robás dos."
+                            : "")
+                        }
+                      >
+                        <Face card={c} hard={hard} />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </section>
           )}
-          <div className="chatDesk">
-            <Chat room={r} send={send} voice={voice} />
-          </div>
         </main>
       )}
       {drag && (
@@ -1297,7 +1411,7 @@ export default function Home() {
       )}
       {modal && (
         <div
-          className="overlay"
+          className={"overlay" + (modal === "chat" ? " sidePanel" : "")}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) open("");
           }}
@@ -1317,7 +1431,7 @@ export default function Home() {
           <div
             role="dialog"
             aria-modal="true"
-            className={"dialog panel " + modal}
+            className={"dialog panel " + (modal === "guide" ? "manual" : modal)}
           >
             <button
               className="icon close"
@@ -1425,14 +1539,29 @@ export default function Home() {
             )}
             {modal === "config" && (
               <>
-                <h2>Configurar sala</h2>
-                <Modes hard={ruleMode} set={setRuleMode} />
+                <h2>{active ? "Editar esta partida" : "Configurar sala"}</h2>
+                {active ? (
+                  <p>
+                    Los cambios conservan las manos y el tiempo transcurrido.
+                  </p>
+                ) : (
+                  <Modes hard={ruleMode} set={setRuleMode} />
+                )}
                 <Duration value={draft} set={setDraft} />
-                <RuleEditor value={draft} set={setDraft} hard={ruleMode} />
+                <RuleEditor
+                  value={draft}
+                  set={setDraft}
+                  hard={ruleMode}
+                  live={active}
+                />
                 <button
                   className="primary full"
                   onClick={() =>
-                    send({ type: "mode", hard: ruleMode, rules: draft })
+                    send({
+                      type: active ? "settings" : "mode",
+                      hard: ruleMode,
+                      rules: draft,
+                    })
                   }
                 >
                   Guardar
@@ -1441,6 +1570,24 @@ export default function Home() {
             )}
             {modal === "chat" && r && (
               <Chat room={r} send={send} voice={voice} />
+            )}
+            {modal === "resign" && (
+              <>
+                <h2>¿Rendirte?</h2>
+                <p>
+                  Vas a quedar fuera de la ronda. Podés seguir mirando y jugar
+                  la revancha.
+                </p>
+                <button
+                  className="primary full"
+                  onClick={() => send({ type: "resign" })}
+                >
+                  Sí, rendirme
+                </button>
+                <button className="full" onClick={() => open("")}>
+                  Seguir jugando
+                </button>
+              </>
             )}
             {modal === "exit" && (
               <>
@@ -1493,7 +1640,7 @@ export default function Home() {
                     )}
                     <p>
                       {ruleMode
-                        ? "Si no podés jugar, robás una sola carta. Con 30 cartas quedás fuera. El último en juego gana."
+                        ? "Podés robar una sola carta por turno. Con 30 cartas quedás fuera. El último en juego gana."
                         : "Podés robar una sola carta por turno."}{" "}
                       Si te sirve, podés jugarla o pasar. Si no, te la quedás y
                       el turno pasa automáticamente.
@@ -1512,9 +1659,19 @@ export default function Home() {
                     </p>
                   </>
                 )}
-                <Shortcuts />
-                <h3>Cartas especiales</h3>
-                <Guide hard={ruleMode} rules={currentRules} />
+                {modal === "guide" ? (
+                  <Guide hard={ruleMode} rules={currentRules} />
+                ) : (
+                  <>
+                    <button
+                      className="primary full"
+                      onClick={() => open("guide")}
+                    >
+                      Ver guía de cartas
+                    </button>
+                    <Shortcuts />
+                  </>
+                )}
               </>
             )}
             {modal === "inspect" && card && r && (

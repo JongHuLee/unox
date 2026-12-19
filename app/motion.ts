@@ -79,7 +79,7 @@ function flyBack(from: DOMRect, to: DOMRect, delay: number, small: boolean) {
 }
 function visualEffect(b: Board) {
   const effect = effectOf(b.top.v, b.rules);
-  return ["again", "skip", "rev"].includes(effect) ? effect : b.top.v;
+  return effect !== "normal" ? effect : b.top.v;
 }
 function accent(b: Board) {
   const table = document.querySelector<HTMLElement>(".table"),
@@ -168,7 +168,43 @@ function accent(b: Board) {
         { duration: 670, delay: 165 },
       );
   }
-  const multicolor = v === "wild" || v === "spin";
+  const multicolor = b.top.c === -1;
+  if (spin)
+    table
+      .querySelectorAll(".winds svg")
+      .forEach((arrow, i) =>
+        arrow.animate(
+          [
+            { scale: 1 },
+            { scale: 1.7, filter: "brightness(2.3)" },
+            { scale: 1 },
+          ],
+          { duration: 530, delay: 80 * (b.dir === 1 ? i : 3 - i) },
+        ),
+      );
+  if (multicolor)
+    table.animate(
+      [
+        { outline: "0 solid transparent" },
+        { outline: "8px solid " + color, offset: 0.55 },
+        { outline: "20px solid transparent" },
+      ],
+      { duration: 740, easing: "ease-out" },
+    );
+  if (v === "rotate" || v === "swap")
+    table
+      .querySelectorAll(".chair:not(.spectator)")
+      .forEach((seat, i) =>
+        seat.animate(
+          [
+            { scale: 1 },
+            { scale: 1.13, filter: "brightness(1.65)" },
+            { scale: 1 },
+          ],
+          { duration: 520, delay: i * 55 },
+        ),
+      );
+
   const size = boom ? 36 : multicolor ? 26 : amt ? 12 + amt : 10;
   for (let i = 0; i < size; i++) {
     const a = (i * Math.PI * 2) / size,
@@ -204,6 +240,8 @@ function accent(b: Board) {
           clean: "≋",
           spin: "✺",
           wild: "✦",
+          swap: "⇄",
+          rotate: b.dir === 1 ? "↻" : "↺",
         } as Record<string, string>
       )[v];
   if (mark)
@@ -425,13 +463,6 @@ export function move(b: Board, snap: Snap | null, sound: boolean) {
             document.querySelectorAll<HTMLElement>("[data-card]"),
           ).filter((el) => !snap?.hand.has(+el.dataset.card!))
         : [];
-    if (
-      fresh.length &&
-      fresh[fresh.length - 1].getBoundingClientRect().right > target.right
-    ) {
-      const hand = document.querySelector(".hand")!;
-      hand.scrollLeft = hand.scrollWidth;
-    }
     for (let j = 0; j < Math.min(n, 12); j++) {
       const el = fresh[Math.max(0, fresh.length - 12) + j],
         delay = (played ? 300 : 0) + j * 56;

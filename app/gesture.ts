@@ -20,6 +20,7 @@ export function useCards(
   sound: boolean,
   play: (c: Card) => void,
   sorted: boolean,
+  ignore: () => boolean,
 ) {
   const [tip, setTip] = useState<{ x: number; y: number; c: Card } | null>(
     null,
@@ -120,6 +121,11 @@ export function useCards(
     return {
       ...h,
       onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+        if (ignore()) {
+          skip.current = true;
+          e.preventDefault();
+          return;
+        }
         if (!b || !e.isPrimary || e.button !== 0) return;
         const el = e.currentTarget;
         skip.current = false;
@@ -182,7 +188,7 @@ export function useCards(
       },
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       onClick: (e: React.MouseEvent) => {
-        if (!skip.current || e.detail === 0) play(c);
+        if (!ignore() && (!skip.current || e.detail === 0)) play(c);
         skip.current = false;
       },
     };

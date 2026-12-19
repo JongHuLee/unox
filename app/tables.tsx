@@ -1,5 +1,15 @@
 import { Check, ChevronsRight } from "lucide-react";
-export const styles = ["Aurora", "Nebulosa", "Eclipse"];
+export const styles = [
+  "Aurora",
+  "Nebulosa",
+  "Eclipse",
+  "Océano",
+  "Jade",
+  "Atardecer",
+  "Glaciar",
+  "Cerezo",
+  "Órbita",
+];
 export function Tables({
   value,
   set,

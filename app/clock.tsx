@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
+import { tone } from "./sfx";
 import { Hourglass, Keyboard } from "lucide-react";
 import { raceMs, type Board } from "@/lib/game";
 import { Avatar } from "./portrait";
@@ -13,8 +14,17 @@ function useTime(until: number, now: number, step: number) {
   }, [until, now, step]);
   return left;
 }
-export function MatchClock({ room }: { room: Board }) {
+export function MatchClock({ room, sound }: { room: Board; sound: boolean }) {
   const s = Math.ceil(useTime(room.endsAt!, room.now, 200) / 1000);
+  const tick = useRef(11);
+  const seconds = room.phase === "over" ? 0 : s;
+  useEffect(() => {
+    if (seconds > 10) tick.current = 11;
+    else if (seconds < tick.current) {
+      tick.current = seconds;
+      if (sound) tone(seconds === 0 ? 970 : 610 + (10 - seconds) * 28);
+    }
+  }, [seconds, sound]);
   const label = [Math.floor(s / 60), s % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
@@ -27,7 +37,12 @@ export function MatchClock({ room }: { room: Board }) {
     >
       <Hourglass size={15} />
       <span>Partida</span>
-      {label}
+      {room.phase === "over" ? "00:00" : label}
+      {seconds <= 10 && (
+        <strong className="lastSeconds" key={seconds}>
+          {seconds}
+        </strong>
+      )}
     </span>
   );
 }
@@ -60,9 +75,11 @@ export function UnoRace({
           <i style={{ width: Math.min(100, (100 * left) / raceMs) + "%" }} />
         </div>
         <p>
-          {own
-            ? "Cantá antes de que te sumen dos."
-            : "Si te adelantás, " + p.name + " roba dos."}
+          {room.players[room.me].out
+            ? "Esperando el canto de UNO…"
+            : own
+              ? "Cantá antes de que te sumen dos."
+              : "Si te adelantás, " + p.name + " roba dos."}
         </p>
         {!room.players[room.me].out && (
           <button

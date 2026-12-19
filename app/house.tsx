@@ -65,6 +65,7 @@ export function Duration({
   );
 }
 export function RuleEditor({
+  live = false,
   value,
   set,
   hard,
@@ -72,6 +73,7 @@ export function RuleEditor({
   value: Rules;
   set: (rules: Rules) => void;
   hard: boolean;
+  live?: boolean;
 }) {
   const [picked, pick] = useState("0");
   const num = !hard && picked === "10" ? "0" : picked;
@@ -180,33 +182,35 @@ export function RuleEditor({
         </button>
       ))}
       <div className="ruleOptions">
-        {(["initial", "seconds"] as const).map((k) => (
-          <div key={k}>
-            <b>
-              {k === "initial" ? <Layers3 /> : <Timer />}
-              {k === "initial" ? "Reparto" : "Turno"}
-            </b>
-            <div
-              className="segments"
-              role="group"
-              aria-label={
-                k === "initial" ? "Cartas iniciales" : "Tiempo por turno"
-              }
-            >
-              {(k === "initial" ? [5, 7, 10] : [30, 60, 90]).map((n) => (
-                <button
-                  type="button"
-                  key={n}
-                  onClick={() => set({ ...value, [k]: n })}
-                  aria-pressed={value[k] === n}
-                >
-                  {n}
-                  {k === "seconds" ? " s" : ""}
-                </button>
-              ))}
+        {(["initial", "seconds"] as const)
+          .filter((k) => !live || k === "seconds")
+          .map((k) => (
+            <div key={k}>
+              <b>
+                {k === "initial" ? <Layers3 /> : <Timer />}
+                {k === "initial" ? "Reparto" : "Turno"}
+              </b>
+              <div
+                className="segments"
+                role="group"
+                aria-label={
+                  k === "initial" ? "Cartas iniciales" : "Tiempo por turno"
+                }
+              >
+                {(k === "initial" ? [5, 7, 10] : [30, 60, 90]).map((n) => (
+                  <button
+                    type="button"
+                    key={n}
+                    onClick={() => set({ ...value, [k]: n })}
+                    aria-pressed={value[k] === n}
+                  >
+                    {n}
+                    {k === "seconds" ? " s" : ""}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       </div>
     </section>
   );
