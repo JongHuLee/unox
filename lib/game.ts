@@ -9,7 +9,14 @@ export type Seat = {
   hand: Card[];
   out: boolean;
 };
+export const reactions = {
+  Humor: ["😂", "🤣", "🤡", "😜", "🙃", "😎"],
+  Sustos: ["😱", "🫣", "😰", "😨", "😵", "👻"],
+  Frustración: ["😤", "😫", "🤦", "😭", "😡", "💀"],
+  "Elogios y sorpresa": ["👏", "🔥", "🤯", "😍", "🏆", "😮"],
+};
 export type Message = {
+  emoji?: boolean;
   name: string;
   avatar: number;
   text: string;
@@ -43,8 +50,8 @@ export type Rules = {
 export const defaults: Rules = {
   minutes: 15,
   extra: {},
-  zero: "swap",
-  seven: "rotate",
+  zero: "normal",
+  seven: "normal",
   early: true,
   stack: true,
   initial: 7,
@@ -97,6 +104,9 @@ export function effectOf(v: string, r?: Rules) {
   );
 }
 export type Room = {
+  startedAt?: number;
+  lastMove?: string;
+  lastActor?: number;
   endsAt?: number;
   timedWinners?: string[];
   race?: { seat: number; until: number };
@@ -229,7 +239,7 @@ export function can(
   > & { top: Card; rules?: Rules },
   c: Card,
 ) {
-  if (r.roulette || (r.drawn && r.drawn !== c.id)) return false;
+  if (r.roulette) return false;
   if (r.pending)
     return r.rules?.stack !== false && power(c.v) >= (r.hard ? r.floor : 1);
   return c.c === -1 || c.c === r.color || c.v === r.top.v;
@@ -329,6 +339,9 @@ function start(r: Room) {
   check(r.players.length >= 2, "Agregá un bot o invitá a alguien.");
   Object.assign(r, {
     phase: "game",
+    startedAt: Date.now(),
+    lastMove: undefined,
+    lastActor: undefined,
     endsAt: r.rules.minutes ? Date.now() + r.rules.minutes * 60000 : undefined,
     timedWinners: undefined,
     race: undefined,
@@ -467,19 +480,19 @@ function play(r: Room, i: number, a: Action) {
   const legal = (c: Card) => can({ ...r, top: top(r) }, c);
   if (a.type === "pass") {
     check(r.drawn, "Primero robá una carta.");
+    r.lastMove = undefined;
+    r.lastActor = i;
     r.event = p.name + " pasó.";
     return finish(r, i);
   }
   if (a.type === "draw") {
-    check(!r.drawn, "Jugá la carta que robaste o pasá.");
+    check(!r.drawn, "Jugá una carta válida o pasá.");
     const roulette = r.roulette,
       debt = r.pending;
     if (roulette) {
       check(Number.isInteger(a.color) && colors[a.color!], "Elegí un color.");
       r.color = a.color!;
     }
-    if (r.hard && !roulette && !debt)
-      check(!p.hand.some(legal), "Tenés una carta que podés jugar.");
     let n = 0,
       card: Card | undefined;
     do {
@@ -487,6 +500,8 @@ function play(r: Room, i: number, a: Action) {
       if (!card) break;
       n++;
     } while (!p.out && (roulette ? card.c !== r.color : n < debt));
+    r.lastMove = undefined;
+    r.lastActor = i;
     r.event = p.name + " robó " + n + (n === 1 ? " carta." : " cartas.");
     r.roulette = false;
     r.pending = r.floor = 0;
@@ -554,6 +569,24 @@ function play(r: Room, i: number, a: Action) {
   if (v === "again" || effect === "again") steps = 0;
   if (v === "skip" || effect === "skip") steps = 2;
   if (v === "spin") r.roulette = true;
+  if (v.startsWith("r") || effect === "rev")
+    r.event =
+      p.name +
+      " invirtió el sentido" +
+      (power(v) ? " · +" + r.pending : "") +
+      ".";
+  else if (steps === 2)
+    r.event = p.name + " saltó a " + r.players[next(r)].name + ".";
+  else if (!steps) r.event = p.name + " vuelve a jugar.";
+  else if (v === "wild")
+    r.event = p.name + " eligió " + colors[r.color].toLowerCase() + ".";
+  else if (power(v))
+    r.event = p.name + " sumó +" + power(v) + " · Total +" + r.pending;
+  else if (v === "spin") r.event = p.name + " activó la ruleta de color.";
+  else if (effect === "normal" && /^\d+$/.test(v))
+    r.event = p.name + " jugó " + v + " · " + colors[r.color];
+  r.lastMove = r.event;
+  r.lastActor = i;
   finish(r, i, steps);
   if (r.phase === "game" && (leftOne || p.hand.length === 1))
     openRace(r, single);
@@ -689,6 +722,12 @@ export function act(r: Room, key: string, a: Action) {
   check(i !== -1, "Ya no estás en la sala.");
   const p = r.players[i];
   if (a.type === "join" || a.type === "sync") return;
+  if (
+    r.phase === "game" &&
+    expire(r) &&
+    ["resign", "settings", "play", "draw", "pass", "uno"].includes(a.type)
+  )
+    return;
   if (advanceClock(r) && ["uno", "play", "draw", "pass"].includes(a.type))
     return;
   if (a.type === "uno") {
@@ -700,26 +739,81 @@ export function act(r: Room, key: string, a: Action) {
     return;
   }
   if (["mic", "signal", "hangup"].includes(a.type)) return voiceAction(r, p, a);
+  if (a.type === "settings") {
+    check(
+      i === r.host && r.phase === "game" && a.rules,
+      "Solo el anfitrión puede editar esta partida.",
+    );
+    const rules = validate({ ...a.rules, initial: r.rules.initial });
+    const now = Date.now();
+    if (rules.seconds !== r.rules.seconds && !r.players[r.turn].bot && !r.race)
+      r.at = Math.max(
+        now + 1000,
+        r.at + (rules.seconds - r.rules.seconds) * 1000,
+      );
+    if (rules.minutes !== r.rules.minutes) {
+      r.startedAt ??= r.endsAt ? r.endsAt - r.rules.minutes * 60000 : now;
+      const end = r.startedAt + rules.minutes * 60000;
+      check(
+        !rules.minutes || end > now,
+        "Ese tiempo ya pasó. Elegí una duración mayor.",
+      );
+      r.endsAt = rules.minutes ? end : undefined;
+    }
+    r.rules = rules;
+    return;
+  }
+  if (a.type === "resign") {
+    check(r.phase === "game" && !p.out, "Ya no estás jugando.");
+    p.out = true;
+    r.event = p.name + " se rindió.";
+    r.lastActor = i;
+    r.lastMove = undefined;
+    if (alive(r).length === 1) {
+      r.race = undefined;
+      r.reaction = undefined;
+      finish(r, i);
+      return;
+    }
+    const wasTurn = i === r.turn;
+    if (wasTurn) {
+      r.turn = next(r);
+      r.drawn = 0;
+    }
+    if (r.race?.seat === i) {
+      r.race = undefined;
+      r.reaction = undefined;
+      schedule(r);
+    } else if (wasTurn && !r.race) schedule(r);
+    return;
+  }
   if (a.type === "theme") {
     check(i === r.host, "Solo el anfitrión puede cambiar la mesa.");
     check(
-      Number.isInteger(a.theme) && [0, 1, 2].includes(a.theme!),
+      Number.isInteger(a.theme) &&
+        [0, 1, 2, 3, 4, 5, 6, 7, 8].includes(a.theme!),
       "Elegí una mesa.",
     );
     r.theme = a.theme;
     return;
   }
-  if (a.type === "chat") {
+  if (a.type === "chat" || a.type === "react") {
     const message = String(a.text || "")
       .trim()
       .slice(0, 240);
     check(message, "Escribí un mensaje.");
+    if (a.type === "react")
+      check(
+        Object.values(reactions).flat().includes(message),
+        "Reacción inválida.",
+      );
     const last = r.messages.findLast((m) => m.name === p.name);
     check(!last || Date.now() - last.time > 350, "Esperá un momento.");
     r.messages.push({
       name: p.name,
       avatar: p.avatar,
       text: message,
+      emoji: a.type === "react",
       time: Date.now(),
     });
     if (r.messages.length > 60) r.messages.shift();
@@ -808,13 +902,14 @@ export function view(r: Room, key: string) {
   const { players, pile, deck, signals, reaction, ...rest } = r;
   return {
     ...rest,
+    following: r.phase === "game" ? next(r) : -1,
     drawn: r.turn === me ? r.drawn : 0,
     theme: r.theme ?? 0,
     signals: (signals || []).filter((s) => s.to === players[me].voice?.id),
     me,
     top: top(r),
     count: deck.length,
-    hand: players[me].hand,
+    hand: players[me].out ? [] : players[me].hand,
     now: Date.now(),
     players: players.map(({ name, avatar, bot, out, hand, voice }) => ({
       voice: voice
@@ -875,10 +970,9 @@ export function turnChoice(b: Board) {
     return {
       type: "pass",
       label: "Pasar turno",
-      help: "Jugá la carta nueva o pasá.",
+      help: "Jugá cualquier carta válida o pasá.",
       required: false,
     } as const;
-  if (b.hard && playable.length) return null;
   return {
     type: "draw",
     label: "Robar 1 carta",
