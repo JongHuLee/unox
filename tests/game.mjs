@@ -111,7 +111,7 @@ test("La selección de mesa es del anfitrión y no altera el turno ni el modo", 
   const room = match(true, 3);
   const prev = room.seq;
   assert.throws(() => act(room, "p1", { type: "theme", theme: 1 }));
-  assert.throws(() => act(room, "p0", { type: "theme", theme: 7 }));
+  assert.throws(() => act(room, "p0", { type: "theme", theme: 99 }));
   act(room, "p0", { type: "theme", theme: 2 });
   assert.equal(view(room, "p2").theme, 2);
   assert.equal(room.hard, true);
@@ -344,6 +344,7 @@ test("Precoz respeta la ruleta y la eliminación", () => {
 });
 test("El 0 intercambia con el rival elegido y nunca revela manos ajenas", () => {
   const r = match(false, 3);
+  r.rules.zero = "swap";
   r.players[0].hand[0] = { id: 800, c: r.color, v: "0" };
   const hands = r.players.map((p) => [...p.hand]);
   const play = { type: "play", card: 800, seq: r.seq };
@@ -361,6 +362,7 @@ test("El 7 rota en ambos sentidos y salta a quien quedó fuera", () => {
     const r = match(true, 4);
     r.dir = dir;
     r.players[1].out = true;
+    r.rules.seven = "rotate";
     r.players[0].hand[0] = { id: 807, c: r.color, v: "7" };
     const hands = r.players.map((p) => [...p.hand]);
     act(r, "p0", { type: "play", card: 807, seq: r.seq });
@@ -409,6 +411,8 @@ test("Solo el anfitrión configura la sala, el reparto y el reloj antes de jugar
 test("El 0 o el 7 como última carta ganan sin regalar la victoria", () => {
   for (const v of ["0", "7"]) {
     const r = match(false, 4);
+    r.rules.zero = "swap";
+    r.rules.seven = "rotate";
     r.players[0].hand = [{ id: 702, c: r.color, v }];
     act(r, "p0", { type: "play", card: 702, seq: r.seq });
     assert.equal(r.winner, 0);
@@ -417,6 +421,7 @@ test("El 0 o el 7 como última carta ganan sin regalar la victoria", () => {
 
 function penultimate(hard = false, v = "4") {
   const r = match(hard, 3);
+  if (v === "7") r.rules.seven = "rotate";
   r.players[0].hand = [
     { id: 910, v, c: r.color },
     { id: 911, v: "1", c: 2 },
@@ -600,3 +605,102 @@ for (const hard of [false, true]) {
     },
   );
 }
+
+test("La mesa mantiene sus asientos al invertir y salta eliminados en todos los clientes", () => {
+  const r = match(true, 5);
+  r.players[4].out = true;
+  r.players[0].hand[0] = { id: 501, c: r.color, v: "rev" };
+  act(r, "p0", { type: "play", seq: r.seq, card: 501 });
+  for (let j = 0; j < 5; j++) {
+    const b = view(r, "p" + j);
+    assert.deepEqual(
+      b.players.map((p) => p.name),
+      r.players.map((p) => p.name),
+    );
+    assert.equal(b.turn, 3);
+    assert.equal(b.following, 2);
+    assert.equal(b.dir, -1);
+    assert.match(b.lastMove, /invirtió/);
+  }
+});
+test("Sin habilidades al crear. Tras robar comodín se permite la amarilla anterior o pasar", () => {
+  for (const hard of [false, true])
+    for (const card of [102, 103, null]) {
+      const r = match(hard, 3);
+      assert.deepEqual(
+        [r.rules.zero, r.rules.seven, r.rules.extra],
+        ["normal", "normal", {}],
+      );
+      r.color = 3;
+      r.players[0].hand = [
+        { id: 102, c: 3, v: "6" },
+        { id: 101, c: 2, v: "8" },
+      ];
+      r.deck.push({ id: 103, c: -1, v: "wild" });
+      assert.equal(turnChoice(view(r, "p0")).type, "draw");
+      act(r, "p0", { type: "draw", seq: r.seq });
+      assert(can(view(r, "p0"), r.players[0].hand[0]));
+      assert.throws(() => act(r, "p0", { type: "draw", seq: r.seq }));
+      act(r, "p0", {
+        type: card ? "play" : "pass",
+        seq: r.seq,
+        card,
+        color: 0,
+      });
+      assert.equal(r.turn, 1);
+      assert.equal(r.players[0].hand.length, card ? 2 : 3);
+    }
+});
+test("Rendirse sin alterar el turno ajeno, pasar una deuda y cerrar con el último activo", () => {
+  const r = match(true, 4);
+  const old = r.seq;
+  act(r, "p1", { type: "resign" });
+  assert.equal(r.seq, old);
+  assert.equal(view(r, "p1").hand.length, 0);
+  assert.equal(view(r, "p0").following, 2);
+  r.pending = 6;
+  act(r, "p0", { type: "resign" });
+  assert.equal(r.turn, 2);
+  assert.equal(r.pending, 6);
+  assert.equal(r.drawn, 0);
+  act(r, "p2", { type: "resign" });
+  assert.equal(r.winner, 3);
+  assert.equal(r.phase, "over");
+});
+test("Editar reglas en vivo conserva reparto, mesa, tiempo transcurrido y reloj general", () => {
+  const r = match(false, 3);
+  const prior = structuredClone(r);
+  const a = {
+    type: "settings",
+    rules: { ...r.rules, seconds: 90, initial: 10, extra: { 5: "skip" } },
+  };
+  assert.throws(() => act(r, "p1", a));
+  act(r, "p0", a);
+  for (const k of ["players", "pile", "deck", "seq", "turn", "endsAt", "round"])
+    assert.deepEqual(r[k], prior[k]);
+  assert.equal(r.at, prior.at + 30000);
+  assert.equal(r.rules.initial, 7);
+  assert.equal(r.rules.extra[5], "skip");
+});
+test("Eliminación al aceptar un acumulado en No Mercy oculta la mano sin afectar el orden", () => {
+  const r = match(true, 4);
+  r.players[0].hand = r.deck.splice(0, 29);
+  r.pending = 2;
+  r.floor = 2;
+  act(r, "p0", { type: "draw", seq: r.seq });
+  const b = view(r, "p0");
+  assert.equal(b.players[0].out, true);
+  assert.equal(b.hand.length, 0);
+  assert.equal(turnChoice(b), null);
+  assert.equal(b.turn, 1);
+  assert.equal(b.following, 2);
+  assert.equal(b.pending, 0);
+});
+test("Reacciones válidas en el chat y en la mesa, sin alterar el turno", () => {
+  const r = match(false, 3);
+  const seq = r.seq;
+  act(r, "p1", { type: "react", text: "😂" });
+  assert.equal(view(r, "p2").messages.at(-1).emoji, true);
+  assert.throws(() => act(r, "p2", { type: "react", text: "otro" }));
+  assert.equal(r.seq, seq);
+});

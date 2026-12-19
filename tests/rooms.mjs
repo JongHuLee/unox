@@ -35,7 +35,8 @@ async function post(room, user, payload, expected = 200, path = "mesa") {
     body: JSON.stringify({ token: user.token, code: room.code, ...payload }),
     signal: AbortSignal.timeout(20000),
   });
-  const body = await res.json();
+  const text = await res.text();
+  const body = text ? JSON.parse(text) : {};
   assert.equal(res.status, expected, body.error ?? "Respuesta inesperada");
   if (expected !== 200) assert.equal(body.hand, undefined);
   return body;
@@ -62,7 +63,8 @@ try {
     }
   } else {
     const origin = new URL(url);
-    assert.equal(origin.protocol, "https:");
+    if (origin.hostname !== "127.0.0.1")
+      assert.equal(origin.protocol, "https:");
     url = origin.origin;
   }
   assert(url);
