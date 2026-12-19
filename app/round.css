@@ -1,0 +1,453 @@
+.dialog.create {
+  width: min(952px, 100%);
+}
+.dialog.config {
+  width: min(535px, 100%);
+}
+.dialog.config .duration {
+  margin-bottom: 17px;
+}
+.dialog.profile {
+  width: min(460px, 100%);
+}
+.studio,
+.editNumbers,
+.duration {
+  display: grid;
+  gap: 10px;
+}
+.editNumbers {
+  gap: 12px;
+}
+.editNumbers > b {
+  font-size: 0.9rem;
+  color: #dcd8ff;
+}
+.duration label,
+.studio h3,
+.shortcuts > div,
+.activeNumbers,
+.numberRack,
+.dyes,
+.abilityHelp,
+.matchClock,
+.raceHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duration label {
+  flex-wrap: wrap;
+  font-size: 0.96rem;
+}
+.duration label svg,
+.shortcuts svg {
+  color: #c9adff;
+}
+.duration select {
+  padding: 9px 10px;
+  color: #fff;
+  border-radius: 10px;
+  background: #151035;
+  font: 700 0.92rem Outfit;
+  border: 1px solid #9488ec88;
+  margin-left: auto;
+  cursor: pointer;
+}
+.duration small {
+  color: #c8c2e6;
+  font-size: 0.87rem;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.numberRack {
+  gap: 5px;
+  justify-content: space-between;
+}
+.numberRack button {
+  min-width: 0;
+  position: relative;
+  flex: 1;
+  max-width: 41px;
+}
+.numberRack button[aria-pressed="true"] {
+  outline: 2px solid #ffde4a;
+  outline-offset: 2px;
+  box-shadow: 0 0 17px #ffdc4a61;
+  border-radius: 13%;
+  transform: translateY(-3px);
+}
+.numberRack button:hover {
+  transform: translateY(-4px);
+}
+.numberRack i {
+  width: 10px;
+  height: 10px;
+  background: #55f4c7;
+  box-shadow: 0 0 0 2px #0e0a26;
+  border-radius: 50%;
+  position: absolute;
+  bottom: -3px;
+}
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.abilities button {
+  height: 35px;
+  font-size: 0.86rem;
+  gap: 6px;
+  background: #120e31;
+  border-radius: 10px;
+  color: #ddd8ff;
+  border: 1px solid #aaa2ff30;
+}
+.abilities button:hover {
+  background: #40376f;
+}
+.abilities button[aria-pressed="true"] {
+  background: linear-gradient(#8463ef, #5e40c3);
+  border-color: #b4a2ff9e;
+  color: white;
+  box-shadow: 0 3px 8px #10092566;
+}
+.abilityHelp {
+  display: block;
+  font-size: 0.87rem;
+  line-height: 1.35;
+  min-height: 2.65em;
+  color: #c8c3e6;
+}
+.abilityHelp b {
+  color: #ffe05d;
+}
+.activeNumbers {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.activeNumbers:empty {
+  display: none;
+}
+.activeNumbers button {
+  gap: 5px;
+  padding: 4px 9px 4px 5px;
+  border-radius: 9px;
+  background: #65f3d417;
+  color: #a3f2e1;
+  font-size: 0.8rem;
+}
+.activeNumbers b {
+  background: #74edd5;
+  color: #102537;
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.studio h3 {
+  font-size: 0.96rem;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.studio h3 button {
+  color: #c5b2ff;
+  font-size: 0.86rem;
+  gap: 5px;
+}
+.faces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 0;
+}
+.faces button,
+.dyes button {
+  border-radius: 50%;
+}
+.faces button:hover {
+  transform: translateY(-3px);
+}
+.faces .avatar {
+  width: 100%;
+  height: auto;
+}
+.studio button[aria-pressed="true"]:not(.segments button) {
+  outline: 2px solid #ffdc46;
+  outline-offset: 3px;
+}
+.dyes {
+  justify-content: space-around;
+}
+.dyes button {
+  width: 32px;
+  height: 32px;
+}
+.studio .segments button {
+  min-width: 0;
+  font-size: 0.84rem;
+  padding: 0 2px;
+}
+.dialog.profile .identity {
+  padding: 16px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top left, #7656b855, #171033);
+  border: 1px solid #b5a6ff33;
+}
+.dialog.profile .identity label {
+  min-width: 0;
+}
+.dialog.profile .avatarPick .avatar {
+  width: 82px;
+  height: 82px;
+}
+.matchClock {
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 7px 12px;
+  border: 1px solid #ffe07040;
+  background: #ffcf3612;
+  color: #ffdf62;
+  border-radius: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.matchClock span {
+  font-size: 0.82rem;
+  color: #ffebaf;
+  font-weight: 500;
+}
+.matchClock.urgent {
+  background: #aa2143;
+  color: white;
+}
+.raceLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: #070527a8;
+  backdrop-filter: blur(4px);
+}
+.raceBox {
+  padding: 18px 24px 21px;
+  border: 2px solid #ffe476;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top, #47337b, #171135 80%);
+  box-shadow:
+    0 10px 32px #04001ed1,
+    0 0 42px #ffcf3652;
+  width: min(324px, 86%);
+  text-align: center;
+  animation: raceIn 0.25s ease-out;
+}
+.raceHeading {
+  justify-content: center;
+  gap: 12px;
+  text-align: left;
+}
+.raceHeading > div {
+  min-width: 0;
+}
+.raceHeading .avatar {
+  width: 50px;
+  height: 50px;
+  flex: none;
+}
+.raceHeading small {
+  display: block;
+  font-size: 0.74rem;
+  color: #ffda54;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.raceHeading strong {
+  display: block;
+  font: 1.48rem Lilita;
+  overflow-wrap: anywhere;
+}
+.raceBox p {
+  font-size: 0.91rem;
+  margin: 8px 0 13px;
+  overflow-wrap: anywhere;
+}
+.raceTrack {
+  height: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #090724;
+  margin-top: 13px;
+}
+.raceTrack i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #fb5240, #ffd326);
+  border-radius: 8px;
+}
+.callUno {
+  width: 100%;
+  height: 59px;
+  color: #321421;
+  background: linear-gradient(#ffe76c, #ffb91c);
+  border-radius: 17px;
+  box-shadow:
+    0 5px #bd5018,
+    0 8px 15px #09061d66;
+  font: italic 2.32rem Lilita;
+  gap: 15px;
+}
+.callUno:hover {
+  filter: brightness(1.1);
+}
+kbd {
+  font: 700 0.85rem Outfit;
+  display: inline-block;
+  min-width: 45px;
+  padding: 4px;
+  text-align: center;
+  border: 1px solid #fff3;
+  border-radius: 7px;
+  background: #100a29;
+  color: #ffde58;
+}
+.callUno kbd {
+  min-width: 26px;
+}
+.shortcuts {
+  background: #0b082751;
+  border-radius: 14px;
+  display: grid;
+  gap: 7px;
+  padding: 15px;
+  margin: 17px 0;
+}
+.shortcuts h3 {
+  font-size: 1.01rem;
+  margin-bottom: 5px;
+}
+.shortcuts > div {
+  font-size: 0.89rem;
+  color: #e3defa;
+  gap: 12px;
+}
+.end .champion {
+  background: #ffdf441a;
+  border: 1px solid #ffdb43aa;
+  color: #ffe368;
+}
+@keyframes raceIn {
+  from {
+    transform: scale(0.8) rotate(-3deg);
+    opacity: 0;
+  }
+}
+@media (max-width: 950px) {
+  .abilities button {
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .matchClock {
+    padding: 3px 8px;
+    font-size: 0.81rem;
+  }
+  .matchClock span {
+    display: none;
+  }
+  .roomLabel {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .roomLabel > b {
+    width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .dialog.create {
+    width: min(470px, 100%);
+  }
+  .duration small {
+    font-size: 0.8rem;
+  }
+  .dialog.create .roomLook > p {
+    display: none;
+  }
+  .abilities button {
+    font-size: 0.76rem;
+  }
+  .abilities button svg {
+    width: 13px;
+  }
+  .raceBox {
+    padding: 13px 17px 16px;
+  }
+  .callUno {
+    height: 52px;
+  }
+  .roomLabel {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .roomLabel .matchClock {
+    font-size: 0.75rem;
+    gap: 4px;
+    padding: 1px 7px;
+  }
+  .matchClock svg {
+    width: 12px;
+  }
+  .numberRack {
+    gap: 4px;
+  }
+  .dialog.profile .identity {
+    padding: 8px;
+  }
+  .dialog.profile .avatarPick .avatar {
+    width: 60px;
+    height: 60px;
+  }
+  .studio .segments button {
+    font-size: 0.77rem;
+  }
+  .faces {
+    gap: 8px;
+  }
+  .raceHeading strong {
+    font-size: 1.18rem;
+  }
+}
+@media (max-width: 410px) {
+  .abilities button svg {
+    display: none;
+  }
+  .duration select {
+    font-size: 0.82rem;
+    padding: 6px;
+  }
+  .duration label {
+    gap: 4px;
+    font-size: 0.86rem;
+  }
+  .dialog.profile {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .raceBox {
+    animation: none;
+  }
+}
+.overlay .modalUno {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95vw;
+  z-index: 4;
+  font-size: 1.5rem;
+  padding: 0 18px;
+  overflow-wrap: anywhere;
+}
+.overlay .modalUno:not(:disabled):active {
+  transform: translate(-50%, 2px);
+}
